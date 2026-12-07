@@ -1,0 +1,352 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -336,
+        -416
+      ],
+      "id": "dc41b97f-54fa-4b81-bee2-e5885f021f55",
+      "name": "Telegram Trigger",
+      "webhookId": "50d1cb32-a12a-41bf-8c06-8f8135a4077b",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e6af0d66-6a68-4896-a953-f3c2ee767c74",
+              "leftValue": "={{ $json.message.from.id }}",
+              "rightValue": 1380081883,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -224,
+        -576
+      ],
+      "id": "a58792c6-7aa9-41a6-a626-3c0c96cfbb0f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nlet text = msg.text || '';\ntext = text.replace(/\\\\n/g, '\\n');\n\nconst match = text.match(/https:\\/\\/drive\\.google\\.com\\/[^\\s]+/);\nif (!match) {\n  return [{ json: { valid: false, chatId: msg.chat?.id } }];\n}\n\nconst link = match[0];\nconst caption = text.replace(link, '').trim();\n\nconst folderMatch = link.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);\nconst fileMatch =\n  link.match(/\\/d\\/([a-zA-Z0-9_-]+)/) ||\n  link.match(/[?&]id=([a-zA-Z0-9_-]+)/);\n\nconst isFolder = !!folderMatch;\nconst id = isFolder ? folderMatch[1] : (fileMatch ? fileMatch[1] : null);\n\nreturn [{\n  json: {\n    valid: !!id,\n    isFolder,\n    folderId: isFolder ? id : null,\n    fileId: isFolder ? null : id,\n    caption,\n    chatId: msg.chat.id,\n    jobId: Date.now().toString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -592
+      ],
+      "id": "a236329f-4855-4db5-a95d-3da4b632a6b4",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4a39d7e5-f4e3-48a0-aec1-64a72e7e36bb",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        144,
+        -432
+      ],
+      "id": "1013984c-e2f4-4012-929f-6a08fb5bbe4e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=Link diterima ✅ Job ID: {{ $json.jobId }}. Video sedang diproses...",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        336,
+        16
+      ],
+      "id": "a4401fc3-d466-4617-967e-54c1240832b7",
+      "name": "Send a text message",
+      "webhookId": "d4965d97-3d33-43d1-a22b-21a995ee8950",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=Link diterima ✅ Job ID: {{ $json.jobId }}. Video sedang diproses...",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -352,
+        -16
+      ],
+      "id": "b1112789-74a7-4868-bd93-6a8b2dad7569",
+      "name": "Send a text message1",
+      "webhookId": "3b3f6e06-8324-49f5-82b9-cc9037ec050a",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "Link tidak valid. Kirim link file Google Drive (bukan folder)",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        112,
+        16
+      ],
+      "id": "9495266d-9aa1-4e4e-9a7b-614cb396d978",
+      "name": "Send a text message2",
+      "webhookId": "b74fb0f7-6ee1-4560-b288-994c5387d33f",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.fileId || $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        672,
+        -592
+      ],
+      "id": "2e5b2ece-3a2d-4d63-9b4b-610efc60016b",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eb4b4cfe-3ba5-4d58-9cc7-ecf455b5c97d",
+              "leftValue": "={{ $json.isFolder }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        272,
+        -576
+      ],
+      "id": "b0d26568-95a4-4824-9679-c36cf8801893",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "='{{ $('Code in JavaScript').item.json.folderId }}' in parents and mimeType contains 'video/' and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        512,
+        -592
+      ],
+      "id": "8d96e1b4-3270-495d-9c3a-3b0d06a89758",
+      "name": "Search files and folders1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        []
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "Download file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e849fd59-6a72-4cb3-a468-f2c9bd6eac74",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9a296a662ee8107adc703af7e487143abf77444f806ccb6ea7736197c1521fa3"
+  },
+  "nodeGroups": [],
+  "id": "fgxpHrt0BOdONR6N",
+  "tags": []
+}

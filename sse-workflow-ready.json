@@ -1,0 +1,627 @@
+{
+  "name": "Reel Studio Automation (Telegram -> Drive -> Render -> Drive)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [-480, -320],
+      "id": "dc41b97f-54fa-4b81-bee2-e5885f021f55",
+      "name": "Telegram Trigger",
+      "webhookId": "50d1cb32-a12a-41bf-8c06-8f8135a4077b",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e6af0d66-6a68-4896-a953-f3c2ee767c74",
+              "leftValue": "={{ $json.message.from.id }}",
+              "rightValue": 1380081883,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-260, -320],
+      "id": "a58792c6-7aa9-41a6-a626-3c0c96cfbb0f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "is-start-cmd",
+              "leftValue": "={{ ($json.message.text || '').trim().toLowerCase().startsWith('/start') || ($json.message.text || '').trim().toLowerCase().startsWith('/help') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-150, -320],
+      "id": "11111111-2222-4333-8444-555555555513",
+      "name": "If Is Start"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
+        "text": "Halo! 👋 Selamat datang di Reel Studio Bot.\n\nCara membuat video Reel otomatis:\n1. Siapkan folder Google Drive berisi video-video dokumentasi (bisa tambah .mp3 untuk BGM dan logo .png).\n   • File bernama logo intro.png -> otomatis jadi Logo Tengah Intro.\n   • File logo lainnya (logo dinas.png, dll) -> otomatis di kanan atas.\n2. Share folder Drive tersebut (Anyone with the link - Viewer).\n3. Kirim link Drive ke sini dengan format:\n\nContoh:\nhttps://drive.google.com/drive/folders/1Eisqa0HJ8ek6UdD_6bULYDJebkD7TZbU?usp=drive_link\nJudul Acara\ntema 1 (atau tema 2 untuk edukasi)\nCatatan pembicara / juara (opsional)\n\nKetik /help kapan saja untuk melihat panduan ini lagi.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [60, -500],
+      "id": "11111111-2222-4333-8444-555555555514",
+      "name": "Telegram Send Guide",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nlet text = msg.text || '';\ntext = text.replace(/\\\\n/g, '\\n');\n\nconst match = text.match(/https:\\/\\/drive\\.google\\.com\\/[^\\s]+/);\nif (!match) {\n  return [{ json: { valid: false, chatId: msg.chat?.id } }];\n}\n\nconst link = match[0];\nconst caption = text.replace(link, '').trim();\n\nconst folderMatch = link.match(/\\/folders\\/([a-zA-Z0-9_-]+)/);\nconst fileMatch =\n  link.match(/\\/d\\/([a-zA-Z0-9_-]+)/) ||\n  link.match(/[?&]id=([a-zA-Z0-9_-]+)/);\n\nconst isFolder = !!folderMatch;\nconst id = isFolder ? folderMatch[1] : (fileMatch ? fileMatch[1] : null);\n\nreturn [{\n  json: {\n    valid: !!id,\n    isFolder,\n    folderId: isFolder ? id : null,\n    fileId: isFolder ? null : id,\n    caption,\n    chatId: msg.chat.id,\n    jobId: Date.now().toString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-40, -320],
+      "id": "a236329f-4855-4db5-a95d-3da4b632a6b4",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4a39d7e5-f4e3-48a0-aec1-64a72e7e36bb",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [180, -320],
+      "id": "1013984c-e2f4-4012-929f-6a08fb5bbe4e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "=Link diterima ✅ Job ID: {{ $json.jobId }}. Video sedang diproses...",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [400, -480],
+      "id": "a4401fc3-d466-4617-967e-54c1240832b7",
+      "name": "Send a text message",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "Link tidak valid. Kirim link file atau folder Google Drive yang benar.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [400, -140],
+      "id": "9495266d-9aa1-4e4e-9a7b-614cb396d978",
+      "name": "Send a text message2",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eb4b4cfe-3ba5-4d58-9cc7-ecf455b5c97d",
+              "leftValue": "={{ $('Code in JavaScript').item.json.isFolder }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [400, -320],
+      "id": "b0d26568-95a4-4824-9679-c36cf8801893",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "='{{ $('Code in JavaScript').item.json.folderId }}' in parents and (mimeType contains 'video/' or mimeType contains 'audio/' or mimeType contains 'image/') and trashed = false",
+        "returnAll": true,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [620, -400],
+      "id": "8d96e1b4-3270-495d-9c3a-3b0d06a89758",
+      "name": "Search files and folders1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id || $('Code in JavaScript').item.json.fileId }}",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [840, -320],
+      "id": "2e5b2ece-3a2d-4d63-9b4b-610efc60016b",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://26.7.11.4:3000/api/projects",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"projectId\": \"reel-{{ $('Code in JavaScript').item.json.jobId }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, -320],
+      "id": "11111111-2222-4333-8444-555555555501",
+      "name": "HTTP Create Project",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://26.7.11.4:3000/api/projects/reel-{{ $('Code in JavaScript').item.json.jobId }}/files",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "note",
+              "value": "={{ $('Code in JavaScript').item.json.caption || '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1280, -320],
+      "id": "11111111-2222-4333-8444-555555555502",
+      "name": "HTTP Upload Video"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1500, -320],
+      "id": "11111111-2222-4333-8444-555555555503",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://26.7.11.4:3000/api/n8n/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"projectId\": \"reel-{{ $('Code in JavaScript').item.json.jobId }}\",\n  \"title\": {{ JSON.stringify(($('Code in JavaScript').item.json.caption || 'Highlight Event').split('\\n')[0]) }},\n  \"mode\": \"ai\",\n  \"provider\": \"helipod\",\n  \"model\": \"gemini-3-flash\",\n  \"webhookUrl\": \"http://localhost:5678/webhook/reel-done\",\n  \"meta\": {\n    \"chatId\": {{ $('Code in JavaScript').item.json.chatId }},\n    \"folderId\": \"{{ $('Code in JavaScript').item.json.folderId || '' }}\"\n  }\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1720, -320],
+      "id": "11111111-2222-4333-8444-555555555504",
+      "name": "HTTP Generate & Render"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "reel-done",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [1720, -80],
+      "id": "11111111-2222-4333-8444-555555555508",
+      "name": "Webhook Reel Done",
+      "webhookId": "reel-done-webhook-001"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "render-ok-cond",
+              "leftValue": "={{ $json.body.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [1900, -80],
+      "id": "11111111-2222-4333-8444-555555555509",
+      "name": "If Render OK"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.body.meta.chatId }}",
+        "text": "=Render gagal ❌\nProject: {{ $json.body.projectId }}\nError: {{ $json.body.error }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2120, 80],
+      "id": "11111111-2222-4333-8444-555555555510",
+      "name": "Telegram Send Error",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "name = 'export-sse-video' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [2080, -160],
+      "id": "11111111-2222-4333-8444-555555555511",
+      "name": "Google Drive Find Export Folder",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=http://26.7.11.4:3000{{ $('Webhook Reel Done').item.json.body.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2300, -160],
+      "id": "11111111-2222-4333-8444-555555555505",
+      "name": "HTTP Download MP4"
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Webhook Reel Done').item.json.body.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Google Drive Find Export Folder').item.json.id || 'root' }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [2520, -160],
+      "id": "11111111-2222-4333-8444-555555555506",
+      "name": "Google Drive Upload Result",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "reader",
+            "type": "anyone"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [2740, -160],
+      "id": "11111111-2222-4333-8444-555555555512",
+      "name": "Google Drive Share Anyone",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ilJgFAJlgeH4RBWP",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Webhook Reel Done').item.json.body.meta.chatId }}",
+        "text": "=Video Reel selesai di-render! 🎉\n\nLink Google Drive (Anyone can view):\n{{ $('Google Drive Upload Result').item.json.webViewLink }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2960, -160],
+      "id": "11111111-2222-4333-8444-555555555507",
+      "name": "Telegram Send Result",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [1720, 260],
+      "id": "11111111-2222-4333-8444-555555555515",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "1380081883",
+        "text": "=⚠️ Error di Workflow n8n\nNode: {{ $json.execution?.lastNodeExecuted || 'Unknown' }}\nPesan: {{ $json.execution?.error?.message || 'Unknown error' }}\nExecution ID: {{ $json.execution?.id || '-' }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "None"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1960, 260],
+      "id": "11111111-2222-4333-8444-555555555516",
+      "name": "Telegram Send Workflow Error",
+      "credentials": {
+        "telegramApi": {
+          "id": "MQ1ks58krHuVIspj",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "If", "type": "main", "index": 0 }]]
+    },
+    "If": {
+      "main": [[{ "node": "If Is Start", "type": "main", "index": 0 }]]
+    },
+    "If Is Start": {
+      "main": [
+        [{ "node": "Telegram Send Guide", "type": "main", "index": 0 }],
+        [{ "node": "Code in JavaScript", "type": "main", "index": 0 }]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [[{ "node": "If1", "type": "main", "index": 0 }]]
+    },
+    "If1": {
+      "main": [
+        [
+          { "node": "Send a text message", "type": "main", "index": 0 },
+          { "node": "HTTP Create Project", "type": "main", "index": 0 }
+        ],
+        [{ "node": "Send a text message2", "type": "main", "index": 0 }]
+      ]
+    },
+    "HTTP Create Project": {
+      "main": [[{ "node": "If2", "type": "main", "index": 0 }]]
+    },
+    "If2": {
+      "main": [
+        [{ "node": "Search files and folders1", "type": "main", "index": 0 }],
+        [{ "node": "Download file1", "type": "main", "index": 0 }]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [[{ "node": "Download file1", "type": "main", "index": 0 }]]
+    },
+    "Download file1": {
+      "main": [[{ "node": "HTTP Upload Video", "type": "main", "index": 0 }]]
+    },
+    "HTTP Upload Video": {
+      "main": [[{ "node": "Aggregate", "type": "main", "index": 0 }]]
+    },
+    "Aggregate": {
+      "main": [[{ "node": "HTTP Generate & Render", "type": "main", "index": 0 }]]
+    },
+    "HTTP Generate & Render": {
+      "main": [[]]
+    },
+    "Webhook Reel Done": {
+      "main": [[{ "node": "If Render OK", "type": "main", "index": 0 }]]
+    },
+    "If Render OK": {
+      "main": [
+        [{ "node": "Google Drive Find Export Folder", "type": "main", "index": 0 }],
+        [{ "node": "Telegram Send Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Google Drive Find Export Folder": {
+      "main": [[{ "node": "HTTP Download MP4", "type": "main", "index": 0 }]]
+    },
+    "HTTP Download MP4": {
+      "main": [[{ "node": "Google Drive Upload Result", "type": "main", "index": 0 }]]
+    },
+    "Google Drive Upload Result": {
+      "main": [[{ "node": "Google Drive Share Anyone", "type": "main", "index": 0 }]]
+    },
+    "Google Drive Share Anyone": {
+      "main": [[{ "node": "Telegram Send Result", "type": "main", "index": 0 }]]
+    },
+    "Error Trigger": {
+      "main": [[{ "node": "Telegram Send Workflow Error", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
+

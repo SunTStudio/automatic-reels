@@ -27,6 +27,12 @@ export const ReelComposition: React.FC<{ config: ReelProjectConfig }> = ({
     ])
   );
 
+  const isOverlayIntro =
+    config.intro.enabled &&
+    config.intro.mode !== "video" &&
+    config.theme.templateStyle === "vlog-overlay" &&
+    config.clips.length > 0;
+
   let currentFrame = 0;
 
   const introFrames = config.intro.enabled
@@ -68,34 +74,41 @@ export const ReelComposition: React.FC<{ config: ReelProjectConfig }> = ({
           })
         : 1;
 
-    // 2. Auto-ducking when any unmuted clip is active
+    // 2. Auto-ducking when any unmuted clip OR VO segment is active
     let duckMult = 1;
     const ramp = Math.min(8, Math.floor(fps * 0.3));
-    for (const seq of clipSequences) {
-      if (!seq.clip.muted && (seq.clip.volume ?? 1) > 0) {
-        const seqEnd = seq.start + seq.dur;
-        if (frame >= seq.start - ramp && frame <= seqEnd + ramp) {
-          if (frame < seq.start) {
-            duckMult = Math.min(
-              duckMult,
-              interpolate(frame, [seq.start - ramp, seq.start], [1, 0.22], {
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              })
-            );
-          } else if (frame > seqEnd) {
-            duckMult = Math.min(
-              duckMult,
-              interpolate(frame, [seqEnd, seqEnd + ramp], [0.22, 1], {
-                extrapolateLeft: "clamp",
-                extrapolateRight: "clamp",
-              })
-            );
-          } else {
-            duckMult = Math.min(duckMult, 0.22);
-          }
+    const applyDuckWindow = (winStart: number, winEnd: number) => {
+      if (frame >= winStart - ramp && frame <= winEnd + ramp) {
+        if (frame < winStart) {
+          duckMult = Math.min(
+            duckMult,
+            interpolate(frame, [winStart - ramp, winStart], [1, 0.22], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            })
+          );
+        } else if (frame > winEnd) {
+          duckMult = Math.min(
+            duckMult,
+            interpolate(frame, [winEnd, winEnd + ramp], [0.22, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            })
+          );
+        } else {
+          duckMult = Math.min(duckMult, 0.22);
         }
       }
+    };
+    for (const seq of clipSequences) {
+      if (!seq.clip.muted && (seq.clip.volume ?? 1) > 0) {
+        applyDuckWindow(seq.start, seq.start + seq.dur);
+      }
+    }
+    for (const vo of config.voSegments || []) {
+      const voStart = Math.round(vo.startSec * fps);
+      const voEnd = voStart + Math.max(1, Math.round(vo.durationSec * fps));
+      applyDuckWindow(voStart, voEnd);
     }
 
     return baseVol * fadeMult * duckMult;
@@ -130,8 +143,8 @@ export const ReelComposition: React.FC<{ config: ReelProjectConfig }> = ({
         <Audio src={config.audio.src} volume={getBgmVolume} />
       )}
 
-      {/* Intro */}
-      {config.intro.enabled && (
+      {/* Intro (slide mode renders before clips; vlog-overlay renders on top of opening footage) */}
+      {config.intro.enabled && !isOverlayIntro && (
         <Sequence from={introStart} durationInFrames={introFrames}>
           <IntroSlide
             intro={config.intro}
@@ -149,9 +162,43 @@ export const ReelComposition: React.FC<{ config: ReelProjectConfig }> = ({
           durationInFrames={dur}
           premountFor={premountFrames}
         >
-          <ClipSegment clip={clip} theme={config.theme} durationInFrames={dur} />
+          <ClipSegment
+            clip={clip}
+            theme={config.theme}
+            durationInFrames={dur}
+          />
         </Sequence>
       ))}
+
+      {/* Vlog Overlay Intro (uses AI-chosen intro background clip or clips[0], then replays full clips with overlays after intro) */}
+      {config.intro.enabled && isOverlayIntro && (
+        <>
+          <Sequence from={0} durationInFrames={introFrames} premountFor={premountFrames}>
+            <ClipSegment
+              clip={
+                config.intro.bgClipSrc
+                  ? {
+                      ...(config.clips.find((c) => c.src === config.intro.bgClipSrc) || config.clips[0]),
+                      src: config.intro.bgClipSrc,
+                      startSec: config.intro.bgClipStartSec ?? 0,
+                      transition: "fade",
+                    }
+                  : config.clips[0]
+              }
+              theme={config.theme}
+              durationInFrames={introFrames}
+              hideOverlay
+            />
+          </Sequence>
+          <Sequence from={0} durationInFrames={introFrames} style={{ zIndex: 40, pointerEvents: "none" }}>
+            <IntroSlide
+              intro={config.intro}
+              theme={config.theme}
+              logoSrc={config.watermark.logoSrc || undefined}
+            />
+          </Sequence>
+        </>
+      )}
 
       {/* Persistent Watermark during clips (only when logo or text is present) */}
       {config.watermark.enabled &&
@@ -230,6 +277,60 @@ export const ReelComposition: React.FC<{ config: ReelProjectConfig }> = ({
           </div>
         </Sequence>
       )}
+
+      {/* Synced Voiceover (VO) + Subtitles from caption.txt (strictly between intro and outro) */}
+      {(config.voSegments || []).map((vo) => {
+        const minStart = config.intro.enabled ? introFrames : 0;
+        const maxEnd = config.outro.enabled ? outroStart : totalCompFrames;
+        const voStart = Math.max(minStart, Math.round(vo.startSec * fps));
+        if (voStart >= maxEnd) return null;
+        const voDur = Math.min(
+          Math.max(1, Math.round(vo.durationSec * fps)),
+          maxEnd - voStart
+        );
+        return (
+          <Sequence
+            key={vo.id}
+            from={voStart}
+            durationInFrames={voDur}
+            style={{ zIndex: 45, pointerEvents: "none" }}
+          >
+            {vo.audioSrc && <Audio src={vo.audioSrc} volume={1} />}
+            {vo.text && (
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: 110,
+                  left: 64,
+                  right: 64,
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <div
+                  style={{
+                    backgroundColor: "rgba(15, 23, 42, 0.78)",
+                    backdropFilter: "blur(8px)",
+                    color: "#ffffff",
+                    fontFamily: `"${clipFontName}", "Plus Jakarta Sans", sans-serif`,
+                    fontSize: 34,
+                    fontWeight: 700,
+                    lineHeight: 1.3,
+                    textAlign: "center",
+                    padding: "12px 24px",
+                    borderRadius: 18,
+                    boxShadow: "0 8px 24px rgba(0,0,0,0.35)",
+                    maxWidth: 920,
+                  }}
+                >
+                  {vo.text}
+                </div>
+              </div>
+            )}
+          </Sequence>
+        );
+      })}
 
       {/* Outro */}
       {config.outro.enabled && (

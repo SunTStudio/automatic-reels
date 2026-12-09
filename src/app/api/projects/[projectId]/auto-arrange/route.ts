@@ -19,8 +19,12 @@ interface AiClipSuggestion {
 }
 
 interface AiDirectorResponse {
+  introTitle?: string;
+  introTitleSize?: number;
   introSubtitle?: string;
   introTagline?: string;
+  introBgFileName?: string;
+  introBgStartSec?: number;
   clips?: AiClipSuggestion[];
 }
 
@@ -134,21 +138,43 @@ export async function POST(
 ${combinedNotes ? `Catatan / Rundown Acara:\n${combinedNotes}\n` : ""}
 Tugasmu:
 1. Analisa setiap klip video (dari nama file + frame gambar visual yang dilampirkan).
-2. Urutkan klip menjadi alur Reel yang menarik: Pembukaan/Sambutan -> Aktivitas/Suasana/B-Roll -> Penilaian/Lomba -> Pengumuman Juara -> Penutup.
-3. Pilih "startSec" terbaik (berdasarkan timestamp frame yang paling jelas/stabil dan tidak melewati durasi video) dan "durationSec" (antara 1.5 sampai 4.0 detik, pastikan startSec + durationSec <= durasi video).
-4. Tentukan "transition": "cut", "fade", "slide-left", "zoom-in", atau "wipe".
-5. Tentukan "overlayType" berdasarkan NAMA FILE + VISUAL FRAME:
+2. Filter Kualitas & Hook:
+   - Pilih klip dengan visual paling ekspresif, dinamis, dan tajam sebagai KLIP PERTAMA (Hook 2-3 detik awal) untuk menahan perhatian penonton.
+   - Hindari memilih "startSec" pada frame yang blur, terlalu gelap, goyang parah, atau belum fokus. Jika sebuah klip seluruhnya buram/tidak layak, lewati klip tersebut.
+3. Urutkan klip menjadi alur Reel yang menarik: Hook/Pembukaan/Sambutan -> Aktivitas/Suasana/B-Roll -> Inti/Materi/Lomba -> Pengumuman/Highlight -> Penutup.
+4. Pacing Dinamis: Pilih "startSec" terbaik (berdasarkan timestamp frame yang paling jelas/stabil) dan "durationSec" yang bervariasi agar tidak monoton:
+   - B-roll / suasana cepat: 1.5 - 2.5 detik.
+   - Momen penting / sambutan / penjelasan / penyerahan penghargaan: 3.0 - 4.5 detik.
+   - Pastikan startSec + durationSec <= durasi video.
+5. Tentukan "transition" yang soft & menarik sesuai konteks:
+   - "light-bloom": transisi cahaya hangat/glow lembut (sangat cocok untuk vlog, suasana cerah, atau antar momen santai).
+   - "glass-wipe": sapuan panel kaca blur modern (cocok untuk pergantian segmen besar: pembukaan -> inti -> penutup).
+   - "fade": perpindahan lembut/tenang dalam segmen yang sama.
+   - "zoom-in": menonjolkan momen penting, ekspresi, atau detail utama.
+   - "slide-left" atau "wipe": variasi dinamis untuk aktivitas/lomba.
+   - "cut": B-roll cepat berurutan.
+6. Tentukan "overlayType" berdasarkan NAMA FILE + VISUAL FRAME:
    - File kamera acak tanpa keterangan khusus (contoh: "VID_20261118_075749.mp4", "IMG_1023.mp4") -> ini adalah footage/B-roll biasa: WAJIB gunakan "none" (title: "", subtitle: "") dengan durasi cepat (~2 detik), kecuali jika di catatan acara atau visual ada penyerahan piala/sambutan yang jelas.
    - File sambutan / pembicara (contoh: "sambutan kepala desa ngemplak bapak syamsul anan S.Pd.mp4" atau dari catatan sambutan) -> gunakan "lower-third", isi "eyebrow": "Sambutan", "title": "Bapak Syamsul Anan S.Pd" (Nama), dan "subtitle": "Kepala Desa Ngemplak" (Jabatan). Taruh di segmen awal.
    - File kegiatan / lomba dengan nama deskriptif (contoh: "perlombaan robot tingkat sd.mp4") -> gunakan "lower-third" dengan "title": "Perlombaan Robot Tingkat SD" dan "subtitle" singkat sesuai visual (atau kosong "").
    - File juara / penghargaan (contoh: "juara 1 ..."): gunakan "award-caption" dengan "title" (Kategori) dan "subtitle" (Juara/Sekolah).
    - File penutup / foto bersama (contoh: "penutup ...", "foto bersama ..."): gunakan "title-banner" dengan "title" (Judul Acara) dan "subtitle" (Tagline). Taruh di paling akhir.
-6. Sarankan juga "introSubtitle" dan "introTagline" singkat yang cocok dengan isi video.
+7. Review & sarankan Intro agar menarik di layar 9:16:
+   - "introTitle": Judul utama singkat & menarik (2-5 kata, maksimal ~28 karakter agar pas 1-2 baris besar). Jika judul acara masih berupa kode seperti "Reel 17966..." atau terlalu panjang, buat/ringkas menjadi judul yang jelas sesuai isi video & catatan.
+   - "introTitleSize": Ukuran font judul intro dalam px (antara 88 sampai 130; judul pendek 2-3 kata gunakan 110-128, judul agak panjang 4-5 kata gunakan 92-108 agar rapi jadi 2 baris).
+   - "introSubtitle": Label atas singkat (2-4 kata, misal "Pelatihan STEM" atau "Kegiatan Sekolah").
+   - "introTagline": Tagline penutup singkat (2-4 kata, misal "Vlog moment" atau "Belajar Lebih Seru").
+   - "introBgFileName": Pilih nama file video yang visualnya paling menarik/dinamis/estetik untuk dijadikan background intro overlay. PENTING: JANGAN pilih klip pertama (clips[0]) agar video intro tidak langsung muncul lagi tepat setelah intro selesai — pilih dari klip lain di tengah/akhir.
+   - "introBgStartSec": Detik mulai terbaik pada video background intro tersebut.
 
 Kembalikan HANYA JSON valid tanpa markdown dengan struktur:
 {
+  "introTitle": "Judul Singkat Menarik",
+  "introTitleSize": 112,
   "introSubtitle": "Subjudul singkat acara",
-  "introTagline": "Tagline singkat 3-5 kata",
+  "introTagline": "Tagline singkat 2-4 kata",
+  "introBgFileName": "nama_file_untuk_bg_intro.mp4",
+  "introBgStartSec": 0,
   "clips": [
     {
       "fileName": "nama_file.mp4",
@@ -298,12 +324,28 @@ Kembalikan HANYA JSON valid tanpa markdown dengan struktur:
       ? parsedOutput
       : parsedOutput.clips || [];
 
+    const introTitle = Array.isArray(parsedOutput)
+      ? undefined
+      : parsedOutput.introTitle;
+    const rawTitleSize = Array.isArray(parsedOutput)
+      ? undefined
+      : Number(parsedOutput.introTitleSize);
+    const introTitleSize =
+      rawTitleSize && Number.isFinite(rawTitleSize)
+        ? Math.max(84, Math.min(136, Math.round(rawTitleSize)))
+        : undefined;
     const introSubtitle = Array.isArray(parsedOutput)
       ? undefined
       : parsedOutput.introSubtitle;
     const introTagline = Array.isArray(parsedOutput)
       ? undefined
       : parsedOutput.introTagline;
+    const introBgFileName = Array.isArray(parsedOutput)
+      ? undefined
+      : parsedOutput.introBgFileName;
+    const introBgStartSec = Array.isArray(parsedOutput)
+      ? undefined
+      : Number(parsedOutput.introBgStartSec) || 0;
 
     const videoMap = new Map(scanned.videos.map((v) => [v.fileName, v.src]));
     const validTransitions = new Set<TransitionType>([
@@ -312,6 +354,8 @@ Kembalikan HANYA JSON valid tanpa markdown dengan struktur:
       "slide-left",
       "zoom-in",
       "wipe",
+      "light-bloom",
+      "glass-wipe",
     ]);
     const validOverlays = new Set<OverlayType>([
       "none",
@@ -320,8 +364,13 @@ Kembalikan HANYA JSON valid tanpa markdown dengan struktur:
       "title-banner",
     ]);
 
+    const seenFiles = new Set<string>();
     const clips: ReelClip[] = suggestions
-      .filter((s) => videoMap.has(s.fileName))
+      .filter((s) => {
+        if (!videoMap.has(s.fileName) || seenFiles.has(s.fileName)) return false;
+        seenFiles.add(s.fileName);
+        return true;
+      })
       .map((s, idx) => {
         const meta = metaMap.get(s.fileName);
         const rawMaxDur = meta?.durationSec || 10;
@@ -363,13 +412,23 @@ Kembalikan HANYA JSON valid tanpa markdown dengan struktur:
       return NextResponse.json({ ok: true, mode: "local-fallback", clips: fallback });
     }
 
+    let introBgSrc = introBgFileName ? videoMap.get(introBgFileName) : undefined;
+    if (clips.length > 1 && (!introBgSrc || introBgSrc === clips[0].src)) {
+      const midClip = clips[Math.floor(clips.length / 2)];
+      introBgSrc = midClip.src;
+    }
+
     return NextResponse.json({
       ok: true,
       mode: "ai",
       provider,
       usedVision: hasVisionFrames,
+      introTitle,
+      introTitleSize,
       introSubtitle,
       introTagline,
+      introBgSrc,
+      introBgStartSec: introBgSrc ? Math.max(0, Number((introBgStartSec ?? 0).toFixed(1))) : undefined,
       clips,
     });
   } catch (error) {

@@ -49,6 +49,8 @@ export function resolveMediaUrls(
     intro: {
       ...config.intro,
       videoSrc: config.intro.videoSrc ? fixUrl(config.intro.videoSrc) : "",
+      bgClipSrc: config.intro.bgClipSrc ? fixUrl(config.intro.bgClipSrc) : "",
+      bgImageSrc: config.intro.bgImageSrc ? fixUrl(config.intro.bgImageSrc) : "",
       centerLogoSrc: config.intro.centerLogoSrc
         ? fixUrl(config.intro.centerLogoSrc)
         : "",
@@ -61,6 +63,10 @@ export function resolveMediaUrls(
     clips: config.clips.map((c) => ({
       ...c,
       src: fixUrl(c.src),
+    })),
+    voSegments: (config.voSegments || []).map((v) => ({
+      ...v,
+      audioSrc: fixUrl(v.audioSrc),
     })),
   };
 }

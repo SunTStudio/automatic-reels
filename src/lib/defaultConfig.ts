@@ -25,6 +25,12 @@ export const FONT_OPTIONS: {
     category: "Rounded",
   },
   {
+    label: "Baloo 2 (Vlog Rounded + Italic)",
+    value: "Baloo 2",
+    googleFont: "Baloo+2:ital,wght@0,600;0,700;0,800;1,600;1,700",
+    category: "Rounded",
+  },
+  {
     label: "Montserrat (Bold Editorial)",
     value: "Montserrat",
     googleFont: "Montserrat:wght@500;700;800;900",
@@ -98,6 +104,16 @@ export const TEMPLATE_PRESETS: Record<
     textColor: "#18181b",
     fontFamily: "Plus Jakarta Sans",
     bgPattern: "dots",
+  },
+  "vlog-overlay": {
+    label: "Vlog Overlay (Intro di Atas Video)",
+    description: "Judul 3-baris playful langsung di atas klip pembuka dengan warm light-leak.",
+    primaryColor: "#006FB8",
+    accentColor: "#38bdf8",
+    bgColor: "#0f172a",
+    textColor: "#ffffff",
+    fontFamily: "Baloo 2",
+    bgPattern: "solid",
   },
 };
 

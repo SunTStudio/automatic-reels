@@ -839,13 +839,21 @@ export function ReelEditor({ initialProjectId = "" }: { initialProjectId?: strin
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal menjalankan Auto-Tata");
 
+      const isAutoTitle = /^Reel\s+\d+$/i.test((config.intro.title || "").trim());
       const updatedConfig: ReelProjectConfig = {
         ...config,
         clips: data.clips,
+        theme: {
+          ...config.theme,
+          titleSize: data.introTitleSize || config.theme.titleSize,
+        },
         intro: {
           ...config.intro,
+          title: isAutoTitle && data.introTitle ? data.introTitle : config.intro.title,
           subtitle: data.introSubtitle || config.intro.subtitle,
           tagline: data.introTagline || config.intro.tagline,
+          bgClipSrc: data.introBgSrc || config.intro.bgClipSrc,
+          bgClipStartSec: data.introBgStartSec ?? config.intro.bgClipStartSec,
         },
       };
 

@@ -16,7 +16,7 @@ interface ParsedFileInfo {
   durationSec: number;
 }
 
-const TRANSITIONS: TransitionType[] = ["slide-left", "zoom-in", "wipe", "fade"];
+const TRANSITIONS: TransitionType[] = ["light-bloom", "glass-wipe", "fade", "zoom-in", "slide-left"];
 
 const UPPER_WORDS = new Set(["sd", "smp", "sma", "smk", "stem", "tk", "paud", "mc"]);
 

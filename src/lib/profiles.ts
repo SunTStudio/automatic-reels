@@ -127,11 +127,63 @@ const BUILTIN_EDU_PROFILE: ReelProfile = {
     logoSrc: "",
     position: "top-right",
   },
+    audio: {
+      src: "",
+      volume: 0.65,
+    },
+    updatedAt: "2026-12-05T00:00:00.000Z",
+  };
+
+const BUILTIN_VLOG_PROFILE: ReelProfile = {
+  id: "tema-3",
+  name: "Tema 3 - Vlog Overlay",
+  theme: {
+    templateStyle: "vlog-overlay",
+    fontFamily: "Baloo 2",
+    clipFontFamily: "Plus Jakarta Sans",
+    titleSize: 112,
+    subtitleSize: 44,
+    primaryColor: "#006FB8",
+    accentColor: "#38bdf8",
+    bgColor: "#0f172a",
+    textColor: "#ffffff",
+    bgPattern: "solid",
+    colorFilter: "none",
+  },
+  intro: {
+    enabled: true,
+    mode: "template",
+    videoSrc: "",
+    durationSec: 3,
+    title: "Momen Seru Kegiatan",
+    subtitle: "Nama Kegiatan",
+    tagline: "Vlog moment",
+    badgeText: "",
+    centerLogoSrc: "",
+    topLogos: [],
+  },
+  outro: {
+    enabled: true,
+    mode: "template",
+    videoSrc: "",
+    durationSec: 3,
+    brandName: "ArTec Indonesia",
+    tagline: "Makes Learning Fun!",
+    website: "www.stemsolusiedukasi.com",
+    instagram: "@artec.idn",
+    youtube: "Artec Indonesia",
+  },
+  watermark: {
+    enabled: true,
+    text: "",
+    logoSrc: "",
+    position: "top-right",
+  },
   audio: {
     src: "",
-    volume: 0.65,
+    volume: 0.7,
   },
-  updatedAt: "2026-12-05T00:00:00.000Z",
+  updatedAt: "2026-12-07T00:00:00.000Z",
 };
 
 export function readProfilesStore(): ProfilesStore {
@@ -155,6 +207,9 @@ export function readProfilesStore(): ProfilesStore {
   }
   if (!store.profiles.some((p) => p.id === "tema-2")) {
     store.profiles.push(BUILTIN_EDU_PROFILE);
+  }
+  if (!store.profiles.some((p) => p.id === "tema-3")) {
+    store.profiles.push(BUILTIN_VLOG_PROFILE);
   }
   if (!store.defaultProfileId) {
     store.defaultProfileId = "tema-1";

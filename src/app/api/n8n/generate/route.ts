@@ -9,6 +9,7 @@ import { stabilizeVideo2Pass } from "@/lib/videoTranscode";
 import { extractServerVideoFrames } from "@/lib/serverVideoMeta";
 import { renderReelToMp4 } from "@/lib/renderReel";
 import { resolveProfileForN8n } from "@/lib/profiles";
+import { generateVoSegmentsFromCaption } from "@/lib/ttsVo";
 import { ReelProjectConfig } from "@/types/reel";
 
 interface N8nGenerateBody {
@@ -42,8 +43,13 @@ async function runFullGenerationPipeline(
 
   const projectDir = path.join(getMediaRoot(), projectId);
 
-  // 1. Optional stabilization
-  if (body.stabilize) {
+  // 1. Optional stabilization (via body.stabilize or keyword in Telegram caption)
+  const wantsStabilize =
+    Boolean(body.stabilize) ||
+    /\b(?:stabil|stabilize|stabilizer|stabilkan)\b/i.test(
+      `${body.title || ""}\n${body.notes || ""}`
+    );
+  if (wantsStabilize) {
     for (const v of scanned.videos) {
       await stabilizeVideo2Pass(path.join(projectDir, v.fileName));
     }
@@ -68,7 +74,9 @@ async function runFullGenerationPipeline(
     /(?:profile:\s*|#|tema[\s_-]*)([a-zA-Z0-9-_]+)/i
   );
   let requestedProfile = body.profileId || profileMatch?.[1];
-  if (/\b(?:tema[\s_-]*2|edukasi|tutorial)\b/i.test(combinedHintText)) {
+  if (/\b(?:tema[\s_-]*3|vlog[\s_-]*overlay|intro[\s_-]*vlog|vlog)\b/i.test(combinedHintText)) {
+    requestedProfile = "tema-3";
+  } else if (/\b(?:tema[\s_-]*2|edukasi|tutorial)\b/i.test(combinedHintText)) {
     requestedProfile = "tema-2";
   } else if (
     requestedProfile === "1" ||
@@ -78,6 +86,8 @@ async function runFullGenerationPipeline(
     requestedProfile = "tema-1";
   } else if (requestedProfile === "2") {
     requestedProfile = "tema-2";
+  } else if (requestedProfile === "3") {
+    requestedProfile = "tema-3";
   }
   const activeProfile = resolveProfileForN8n(requestedProfile);
 
@@ -89,9 +99,22 @@ async function runFullGenerationPipeline(
     config.audio = { ...activeProfile.audio };
   }
 
-  if (body.title?.trim()) {
+  const isThemeKeywordOnly = (val?: string) =>
+    /^(?:tema[\s_-]*[123]|acara|event|edukasi|tutorial|vlog|vlog[\s_-]*overlay|intro[\s_-]*vlog)$/i.test(
+      (val || "").trim()
+    );
+
+  if (body.title?.trim() && !isThemeKeywordOnly(body.title)) {
     config.intro.title = body.title.trim();
     config.outro.brandName = body.title.trim();
+  } else if (body.notes?.trim()) {
+    const firstNoteLine = body.notes
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find((l) => l && !isThemeKeywordOnly(l));
+    if (firstNoteLine) {
+      config.intro.title = firstNoteLine;
+    }
   }
 
   // 2b. Auto-detect logo images in project/Drive folder -> topLogos (kanan atas) & centerLogoSrc
@@ -190,10 +213,32 @@ async function runFullGenerationPipeline(
       throw new Error(arrangeData.error || "Auto-arrange AI gagal");
     }
     config.clips = arrangeData.clips;
+    if (
+      arrangeData.introTitle &&
+      (!body.title?.trim() ||
+        isThemeKeywordOnly(body.title) ||
+        /^Reel\s+\d+$/i.test(config.intro.title.trim()))
+    ) {
+      config.intro.title = arrangeData.introTitle;
+    }
+    if (arrangeData.introTitleSize) {
+      config.theme.titleSize = arrangeData.introTitleSize;
+    }
     if (arrangeData.introSubtitle) config.intro.subtitle = arrangeData.introSubtitle;
     if (arrangeData.introTagline) config.intro.tagline = arrangeData.introTagline;
+    if (arrangeData.introBgSrc) {
+      config.intro.bgClipSrc = arrangeData.introBgSrc;
+      config.intro.bgClipStartSec = arrangeData.introBgStartSec ?? 0;
+    }
   } else {
     config.clips = autoArrangeLocal(latestScan, config.intro.title);
+  }
+
+  // 5b. Generate synced Voiceover (VO) + Subtitles if caption.txt exists
+  const introOffsetSec = config.intro.enabled ? config.intro.durationSec || 3 : 0;
+  const voSegments = await generateVoSegmentsFromCaption(projectId, introOffsetSec);
+  if (voSegments.length > 0) {
+    config.voSegments = voSegments;
   }
 
   // 6. Save updated config

@@ -13,7 +13,8 @@ export const ClipSegment: React.FC<{
   clip: ReelClip;
   theme: ReelTheme;
   durationInFrames: number;
-}> = ({ clip, theme, durationInFrames }) => {
+  hideOverlay?: boolean;
+}> = ({ clip, theme, durationInFrames, hideOverlay }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -26,6 +27,8 @@ export const ClipSegment: React.FC<{
   let clipPath = "inset(0% 0% 0% 0%)";
   let motionBlurPx = 0;
   let flashOpacity = 0;
+  let lightBloomOpacity = 0;
+  let glassWipePct = -1;
 
   if (clip.transition === "fade") {
     opacity = interpolate(frame, [0, transFrames], [0, 1], {
@@ -79,6 +82,31 @@ export const ClipSegment: React.FC<{
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
+  } else if (clip.transition === "light-bloom") {
+    opacity = interpolate(frame, [0, Math.max(1, Math.round(transFrames * 0.65))], [0.15, 1], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    scale = interpolate(frame, [0, transFrames], [1.04, 1], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    lightBloomOpacity = interpolate(frame, [0, 5, transFrames], [0.85, 0.65, 0], {
+      easing: Easing.out(Easing.cubic),
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+  } else if (clip.transition === "glass-wipe") {
+    const wipeFrames = Math.min(18, transFrames);
+    const pct = interpolate(frame, [0, wipeFrames], [100, 0], {
+      easing: Easing.inOut(Easing.cubic),
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    clipPath = `inset(0% ${pct}% 0% 0%)`;
+    glassWipePct = frame <= wipeFrames ? 100 - pct : -1;
   }
 
   // Overlay animation
@@ -156,13 +184,47 @@ export const ClipSegment: React.FC<{
         />
       )}
 
+      {lightBloomOpacity > 0 && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.92) 0%, rgba(254, 240, 138, 0.72) 40%, rgba(251, 146, 60, 0.35) 100%)",
+            opacity: lightBloomOpacity,
+            mixBlendMode: "screen",
+            pointerEvents: "none",
+            zIndex: 40,
+          }}
+        />
+      )}
+
+      {glassWipePct >= 0 && (
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: `${Math.max(-18, glassWipePct - 18)}%`,
+            width: "22%",
+            background:
+              "linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0.12) 100%)",
+            backdropFilter: "blur(14px)",
+            borderRight: "2px solid rgba(255,255,255,0.55)",
+            pointerEvents: "none",
+            zIndex: 40,
+          }}
+        />
+      )}
+
       {/* Lower-third (Label opsional, Nama & Jabatan pembicara) */}
-      {clip.overlay.type === "lower-third" &&
+      {!hideOverlay &&
+        clip.overlay.type === "lower-third" &&
         (clip.overlay.eyebrow || clip.overlay.title || clip.overlay.subtitle) && (
           <div
             style={{
               position: "absolute",
-              bottom: 240,
+              bottom: 330,
               left: 48,
               right: 80,
               display: "flex",
@@ -232,7 +294,8 @@ export const ClipSegment: React.FC<{
         )}
 
       {/* Award Caption (Kategori & Juara di bawah tengah) */}
-      {clip.overlay.type === "award-caption" &&
+      {!hideOverlay &&
+        clip.overlay.type === "award-caption" &&
         (clip.overlay.eyebrow || clip.overlay.title || clip.overlay.subtitle) && (
           <div
             style={{
@@ -292,7 +355,8 @@ export const ClipSegment: React.FC<{
         )}
 
       {/* Title Banner (Judul acara & tagline, cocok untuk penutup) */}
-      {clip.overlay.type === "title-banner" &&
+      {!hideOverlay &&
+        clip.overlay.type === "title-banner" &&
         (clip.overlay.title || clip.overlay.subtitle) && (
           <>
             {clip.overlay.title && (

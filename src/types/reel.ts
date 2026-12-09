@@ -3,18 +3,27 @@ export type FontOption =
   | "Poppins"
   | "Montserrat"
   | "Fredoka"
+  | "Baloo 2"
   | "Space Grotesk"
   | "Outfit"
   | "Inter"
   | "Bebas Neue";
 
-export type TemplateStyle = "event-recap" | "bold-modern" | "clean-minimal";
+export type TemplateStyle = "event-recap" | "bold-modern" | "clean-minimal" | "vlog-overlay";
 
 export type BgPattern = "circuit" | "dots" | "grid" | "solid";
 
 export type ColorFilterPreset = "none" | "bright" | "warm" | "cool" | "cinematic";
 
-export type TransitionType = "cut" | "fade" | "slide-left" | "zoom-in" | "wipe" | "flash";
+export type TransitionType =
+  | "cut"
+  | "fade"
+  | "slide-left"
+  | "zoom-in"
+  | "wipe"
+  | "flash"
+  | "light-bloom"
+  | "glass-wipe";
 
 export type OverlayType = "none" | "lower-third" | "award-caption" | "title-banner";
 
@@ -58,6 +67,8 @@ export interface ReelIntro {
   enabled: boolean;
   mode?: "template" | "video";
   videoSrc?: string;
+  bgClipSrc?: string;
+  bgClipStartSec?: number;
   durationSec: number;
   title: string;
   subtitle: string;
@@ -74,6 +85,8 @@ export interface ReelOutro {
   enabled: boolean;
   mode?: "template" | "video";
   videoSrc?: string;
+  bgClipSrc?: string;
+  bgClipStartSec?: number;
   durationSec: number;
   brandName: string;
   tagline: string;
@@ -94,6 +107,14 @@ export interface ReelAudio {
   volume: number;
 }
 
+export interface VoSegment {
+  id: string;
+  text: string;
+  audioSrc: string;
+  startSec: number;
+  durationSec: number;
+}
+
 export interface ReelProjectConfig {
   projectId: string;
   fps: number;
@@ -104,6 +125,7 @@ export interface ReelProjectConfig {
   outro: ReelOutro;
   watermark: ReelWatermark;
   audio: ReelAudio;
+  voSegments?: VoSegment[];
   clips: ReelClip[];
 }
 

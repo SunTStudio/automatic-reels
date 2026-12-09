@@ -3,13 +3,48 @@ import { interpolate, OffthreadVideo, spring, useCurrentFrame, useVideoConfig } 
 import { ReelIntro, ReelTheme } from "../../types/reel";
 import { PatternBackground } from "./PatternBackground";
 
+function splitBalancedTitleLines(raw: string): string[] {
+  const cleaned = raw.trim();
+  if (!cleaned) return [""];
+  if (cleaned.includes("\n")) {
+    return cleaned
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 2);
+  }
+  const words = cleaned.split(/\s+/);
+  if (words.length <= 1) return [cleaned];
+  if (words.length === 2 && cleaned.length <= 12) return [cleaned];
+
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const left = words.slice(0, i).join(" ");
+    const right = words.slice(i).join(" ");
+    const diff = Math.abs(left.length - right.length);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+}
+
+function fitLineFontSize(line: string, targetWidthPx: number): number {
+  const len = Math.max(3, line.length);
+  // Baloo 2 bold average glyph width ~0.56em
+  const estimated = Math.round(targetWidthPx / (len * 0.56));
+  return Math.max(64, Math.min(240, estimated));
+}
+
 export const IntroSlide: React.FC<{
   intro: ReelIntro;
   theme: ReelTheme;
   logoSrc?: string;
 }> = ({ intro, theme, logoSrc }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
 
   if (intro.mode === "video" && intro.videoSrc) {
     return (
@@ -18,6 +53,153 @@ export const IntroSlide: React.FC<{
           src={intro.videoSrc}
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
+      </div>
+    );
+  }
+
+  if (theme.templateStyle === "vlog-overlay") {
+    const enterSpring = spring({
+      frame: frame - 4,
+      fps,
+      config: { damping: 14, stiffness: 110, mass: 0.9 },
+    });
+    const fadeOutStart = Math.max(10, durationInFrames - 12);
+    const exitOpacity = interpolate(frame, [fadeOutStart, durationInFrames], [1, 0], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    const flareOpacity = interpolate(frame, [0, 12, durationInFrames], [0.15, 0.55, 0], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    const sparklePulse = interpolate(frame % 24, [0, 12, 24], [0.7, 1.15, 0.7]);
+    const textScale = interpolate(enterSpring, [0, 1], [0.82, 1]);
+    const textY = interpolate(enterSpring, [0, 1], [28, 0]);
+    const eyebrowText = (intro.badgeText || intro.subtitle || "Nama Kegiatan").trim();
+    const taglineText = (intro.tagline || "Vlog moment").trim();
+    const titleLines = splitBalancedTitleLines(intro.title || "");
+    const targetTitleWidth =
+      theme.titleSize && theme.titleSize !== 74
+        ? Math.max(640, Math.min(860, Math.round(theme.titleSize * 7)))
+        : 760;
+    const subSize = Math.max(44, Math.round((theme.subtitleSize || 38) * 1.18));
+    const mainTitleColor = theme.primaryColor || "#006FB8";
+
+    return (
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "120px 64px",
+          textAlign: "center",
+          fontFamily: `"${theme.fontFamily}", "Baloo 2", "Fredoka", sans-serif`,
+          opacity: exitOpacity,
+          pointerEvents: "none",
+        }}
+      >
+        {/* Warm sun flare / light-leak */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(circle at 82% 16%, rgba(253, 224, 71, 0.42) 0%, rgba(251, 146, 60, 0.22) 28%, rgba(0, 0, 0, 0.28) 72%, rgba(0, 0, 0, 0.42) 100%)",
+            opacity: flareOpacity + 0.45,
+          }}
+        />
+
+        <div
+          style={{
+            position: "relative",
+            zIndex: 2,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+            transform: `translateY(${textY}px) scale(${textScale})`,
+            opacity: enterSpring,
+          }}
+        >
+          {eyebrowText && (
+            <div
+              style={{
+                fontSize: subSize,
+                fontWeight: 700,
+                fontStyle: "italic",
+                color: "#ffffff",
+                letterSpacing: "0.01em",
+                WebkitTextStroke: "4px rgba(15, 23, 42, 0.55)",
+                paintOrder: "stroke fill",
+                textShadow: "0 4px 14px rgba(0,0,0,0.45)",
+              }}
+            >
+              {eyebrowText}
+            </div>
+          )}
+
+          <div style={{ position: "relative", display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+            {titleLines.map((line, idx) => {
+              const lineSize = fitLineFontSize(line, targetTitleWidth);
+              const strokeW = Math.max(11, Math.round(lineSize * 0.13));
+              return (
+                <div
+                  key={`vlog-title-line-${idx}`}
+                  style={{
+                    fontSize: lineSize,
+                    fontWeight: 800,
+                    lineHeight: 0.98,
+                    color: mainTitleColor,
+                    WebkitTextStroke: `${strokeW}px #ffffff`,
+                    paintOrder: "stroke fill",
+                    filter: "drop-shadow(0 8px 20px rgba(0,0,0,0.48))",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {line}
+                </div>
+              );
+            })}
+
+            {/* Corner sparkle */}
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="#ffffff"
+              style={{
+                position: "absolute",
+                right: -18,
+                bottom: 8,
+                transform: `scale(${sparklePulse})`,
+                filter: "drop-shadow(0 0 10px rgba(253,224,71,0.95))",
+              }}
+            >
+              <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+            </svg>
+          </div>
+
+          {taglineText && (
+            <div
+              style={{
+                marginTop: 6,
+                fontSize: subSize,
+                fontWeight: 700,
+                fontStyle: "italic",
+                color: "#ffffff",
+                WebkitTextStroke: "4px rgba(15, 23, 42, 0.55)",
+                paintOrder: "stroke fill",
+                textShadow: "0 4px 14px rgba(0,0,0,0.45)",
+              }}
+            >
+              {taglineText}
+            </div>
+          )}
+        </div>
       </div>
     );
   }

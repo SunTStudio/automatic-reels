@@ -83,7 +83,7 @@
     {
       "parameters": {
         "chatId": "={{ $json.message.chat.id }}",
-        "text": "Halo! 👋 Selamat datang di Reel Studio Bot.\n\nCara membuat video Reel otomatis:\n1. Siapkan folder Google Drive berisi video-video dokumentasi (bisa tambah .mp3 untuk BGM dan logo .png).\n   • File bernama logo intro.png -> otomatis jadi Logo Tengah Intro.\n   • File logo lainnya (logo dinas.png, dll) -> otomatis di kanan atas.\n2. Share folder Drive tersebut (Anyone with the link - Viewer).\n3. Kirim link Drive ke sini dengan format:\n\nContoh:\nhttps://drive.google.com/drive/folders/1Eisqa0HJ8ek6UdD_6bULYDJebkD7TZbU?usp=drive_link\nJudul Acara\ntema 1 (atau tema 2 untuk edukasi)\nCatatan pembicara / juara (opsional)\n\nKetik /help kapan saja untuk melihat panduan ini lagi.",
+        "text": "Halo! 👋 Selamat datang di SEE Reel Generate Bot.\n\nCara membuat video Reel otomatis:\n1. Siapkan folder Google Drive berisi video-video dokumentasi (bisa tambah .mp3 untuk BGM dan logo .png).\n   • File bernama logo intro.png -> otomatis jadi Logo Tengah Intro.\n   • File logo lainnya (logo dinas.png, dll) -> otomatis di kanan atas.\n   • File caption.txt (opsional, 1 kalimat per baris) -> otomatis dibuatkan Voiceover (VO) AI + Subtitle sinkron.\n   • Tulis kata \"stabilizer\" di pesan jika ingin video yang goyang distabilkan otomatis.\n2. Share folder Drive tersebut (Anyone with the link - Viewer).\n3. Kirim link Drive ke sini dengan format:\n\nPilihan Tema:\n• Acara / tema 1 -> Slide intro resmi & meriah\n• Edukasi / tema 2 -> Gaya bersih & minimalis\n• Vlog / tema 3 -> Judul intro langsung di atas video\n\nContoh:\nhttps://drive.google.com/drive/folders/1Eisqa0HJ8ek6UdD_6bULYDJebkD7TZbU?usp=drive_link\nVlog\nPelatihan STEM Sleman\nCatatan pembicara / juara (opsional)\n\nKetik /help kapan saja untuk melihat panduan ini lagi.",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "None"
@@ -219,7 +219,7 @@
       "parameters": {
         "resource": "fileFolder",
         "searchMethod": "query",
-        "queryString": "='{{ $('Code in JavaScript').item.json.folderId }}' in parents and (mimeType contains 'video/' or mimeType contains 'audio/' or mimeType contains 'image/') and trashed = false",
+        "queryString": "='{{ $('Code in JavaScript').item.json.folderId }}' in parents and (mimeType contains 'video/' or mimeType contains 'audio/' or mimeType contains 'image/' or mimeType = 'text/plain') and trashed = false",
         "returnAll": true,
         "filter": {},
         "options": {}
